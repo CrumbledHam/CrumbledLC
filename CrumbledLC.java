@@ -71,7 +71,7 @@ public class CrumbledLC extends Plugin {
 		USER = sqlproperty.getString("USER","");
 		PASSWORD = sqlproperty.getString("PASSWORD","");
 		
-		if(URL == null || USER == null || PASSWORD == null) {
+		if(URL == "" || USER == "" || PASSWORD == "") {
 			log.info("SQL credentials has not been added!");
 			etc.getLoader().disablePlugin("CrumbledLC");
 			return;
@@ -591,13 +591,7 @@ private void createTables() {
 										
 										//This chest is a double chest!
 										if(adjacent != null) {
-											if(!isChestValid(adjacent)){
-												player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "Adjacent chest was illegal!");
-												
-											}else {
-												//Create 2nd chest lock
-												addLockedChest(player.getName(), adjacent.getX(), adjacent.getY(), adjacent.getZ());
-											}
+											addLockedChest(player.getName(), adjacent.getX(), adjacent.getY(), adjacent.getZ());
 											
 										}
 										
@@ -693,6 +687,7 @@ private void createTables() {
 													removeAllowedPlayer(adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
 												}
 											}
+
 											return;
 										}else {
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "You can't remove players!");
