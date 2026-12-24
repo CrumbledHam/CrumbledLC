@@ -71,7 +71,7 @@ public class CrumbledLC extends Plugin {
 		USER = sqlproperty.getString("USER","");
 		PASSWORD = sqlproperty.getString("PASSWORD","");
 		
-		if(URL == null || USER == null || PASSWORD == null) {
+		if(URL == "" || USER == "" || PASSWORD == "") {
 			log.info("SQL credentials has not been added!");
 			etc.getLoader().disablePlugin("CrumbledLC");
 			return;
@@ -141,14 +141,14 @@ private void createTables() {
 		}
 	}
 	
-	private String makeKey(int x, int y, int z) {
-        return x + "," + y + "," + z;
+	private String makeKey(int world, int x, int y, int z) {
+        return world + ":" + x + "," + y + "," + z;
     }
 	
 	private void loadAllChests() {
 		LockedChests.clear();
 		
-		String sql = "SELECT chest.x, chest.y, chest.z, owner_user.player AS owner, allowed_user.player AS allowed_player "
+		String sql = "SELECT chest.world, chest.x, chest.y, chest.z, owner_user.player AS owner, allowed_user.player AS allowed_player "
 		        + "FROM chests chest "
 		        + "JOIN users owner_user ON chest.owner_id = owner_user.id "
 		        + "LEFT JOIN allowedPlayers allowed ON chest.id = allowed.chest_id "
@@ -161,12 +161,13 @@ private void createTables() {
 				int x = rs.getInt("x");
 				int y = rs.getInt("y");
 				int z = rs.getInt("z");
+				int world = rs.getInt("world");
 				
-				LockData data = LockedChests.get(makeKey(x,y,z));
+				LockData data = LockedChests.get(makeKey(world,x,y,z));
 				if(data == null) {
 					String owner = rs.getString("owner");
 					data = new LockData(owner);
-					LockedChests.put(makeKey(x,y,z), data);
+					LockedChests.put(makeKey(world,x,y,z), data);
 				}
 				
 				String allowedPlayer = rs.getString("allowed_player");
@@ -180,14 +181,14 @@ private void createTables() {
 		}
 	}
 	
-	private LockData getLockedChest(int x, int y, int z) {
-		return LockedChests.get(makeKey(x,y,z));
+	private LockData getLockedChest(int world, int x, int y, int z) {
+		return LockedChests.get(makeKey(world,x,y,z));
 
 	}
 	
-	private void addLockedChest(String owner, int x, int y, int z) {
+	private void addLockedChest(String owner, int world, int x, int y, int z) {
 		
-		LockedChests.put(makeKey(x,y,z), new LockData(owner));
+		LockedChests.put(makeKey(world, x,y,z), new LockData(owner));
 		
 		runAsync(()->{
 			String sql = "REPLACE INTO chests (owner_id, world, x, y, z) "
@@ -196,7 +197,7 @@ private void createTables() {
 			
 			try(Connection conn = getConnection();
 					PreparedStatement majig = conn.prepareStatement(sql)){
-				majig.setInt(1, 0);        
+				majig.setInt(1, world);        
 				majig.setInt(2, x);        
 				majig.setInt(3, y);        
 				majig.setInt(4, z);        
@@ -211,17 +212,18 @@ private void createTables() {
 		});
 	}
 	
-	private void removeLockedChest(int x, int y, int z) {
+	private void removeLockedChest(int world, int x, int y, int z) {
 		
-		LockedChests.remove(makeKey(x,y,z));
+		LockedChests.remove(makeKey(world, x,y,z));
 		
 		runAsync(()->{
-			String sql = "DELETE FROM chests WHERE x = ? AND y = ? AND z = ?";
+			String sql = "DELETE FROM chests WHERE x = ? AND y = ? AND z = ? AND world = ?";
 			try(Connection conn = getConnection();
 					PreparedStatement majig = conn.prepareStatement(sql)){
 				majig.setInt(1, x);
 				majig.setInt(2, y);
 				majig.setInt(3, z);
+				majig.setInt(4, world);
 				
 				majig.executeUpdate();
 				
@@ -231,16 +233,16 @@ private void createTables() {
 		});
 	}
 	
-	private void addAllowedPlayer(int x, int y, int z, String player) {
+	private void addAllowedPlayer(int world, int x, int y, int z, String player) {
 		
-		LockedChests.get(makeKey(x,y,z)).allowedlist.add(player.toLowerCase());
+		LockedChests.get(makeKey(world,x,y,z)).allowedlist.add(player.toLowerCase());
 		
 		runAsync(()->{
 			String sql = "INSERT IGNORE INTO allowedPlayers (chest_id, user_id) "
 			        + "SELECT c.id, u.id "
 			        + "FROM chests c "
 			        + "JOIN users u ON u.player = ? "
-			        + "WHERE c.x = ? AND c.y = ? AND c.z = ?";
+			        + "WHERE c.x = ? AND c.y = ? AND c.z = ? AND c.world = ?";
 			
 			try(Connection conn = getConnection();
 					PreparedStatement majig = conn.prepareStatement(sql)){
@@ -248,6 +250,7 @@ private void createTables() {
 				majig.setInt(2, x);
 				majig.setInt(3, y);
 				majig.setInt(4, z);
+				majig.setInt(5, world);
 				
 				majig.executeUpdate();
 				
@@ -257,20 +260,21 @@ private void createTables() {
 		});
 	}
 	
-	private void removeAllowedPlayer(int x, int y, int z, String player) {
-		LockedChests.get(makeKey(x,y,z)).allowedlist.remove(player.toLowerCase());
+	private void removeAllowedPlayer(int world, int x, int y, int z, String player) {
+		LockedChests.get(makeKey(world,x,y,z)).allowedlist.remove(player.toLowerCase());
 		
 		runAsync(()->{
 			String sql = "DELETE allow FROM allowedPlayers allow "
 			        + "INNER JOIN chests chest ON allow.chest_id = chest.id "
 			        + "INNER JOIN users u ON allow.user_id = u.id "
-			        + "WHERE u.player = ? AND chest.x = ? AND chest.y = ? AND chest.z = ?";
+			        + "WHERE u.player = ? AND chest.x = ? AND chest.y = ? AND chest.z = ? AND chest.world = ?";
 			try(Connection conn = getConnection();
 					PreparedStatement majig = conn.prepareStatement(sql)){
 				majig.setString(1, player);
 				majig.setInt(2, x);
 				majig.setInt(3, y);
 				majig.setInt(4, z);
+				majig.setInt(5, world);
 				
 				majig.executeUpdate();
 				
@@ -281,27 +285,27 @@ private void createTables() {
 		
 	}
 	
-	private void copyLockedChest(int sourcex, int sourcey, int sourcez, int targetx, int targety, int targetz) {
+	private void copyLockedChest(int world, int sourcex, int sourcey, int sourcez, int targetx, int targety, int targetz) {
 		
-		LockData data = LockedChests.get(makeKey(sourcex, sourcey, sourcez));
+		LockData data = LockedChests.get(makeKey(world, sourcex, sourcey, sourcez));
 		
 		if(data == null) {
 			return;
 		}
 		
-		LockedChests.put(makeKey(targetx, targety, targetz), new LockData(data));
+		LockedChests.put(makeKey(world, targetx, targety, targetz), new LockData(data));
 		
 		runAsync(()->{
 			String copyChestSQL = "INSERT INTO chests (owner_id, world, x, y, z) "
-			        + "SELECT owner_id, 0, ?, ?, ? "
-			        + "FROM chests WHERE x = ? AND y = ? AND z = ?";
+			        + "SELECT owner_id, ?, ?, ?, ? "
+			        + "FROM chests WHERE x = ? AND y = ? AND z = ? AND world = ?";
 
 
 			String copyPlayersSQL = "INSERT INTO allowedPlayers (chest_id, user_id) "
 			        + "SELECT ?, allowed.user_id "
 			        + "FROM allowedPlayers allowed "
 			        + "INNER JOIN chests chest ON allowed.chest_id = chest.id "
-			        + "WHERE chest.x = ? AND chest.y = ? AND chest.z = ?";
+			        + "WHERE chest.x = ? AND chest.y = ? AND chest.z = ? AND chest.world = ?";
 
 		    try (Connection conn = getConnection()) {
 		        conn.setAutoCommit(false);
@@ -310,12 +314,14 @@ private void createTables() {
 		            int newChestID = -1;
 
 		            try (PreparedStatement chestmajig = conn.prepareStatement(copyChestSQL, Statement.RETURN_GENERATED_KEYS)) {
-		                chestmajig.setInt(1, targetx);
-		                chestmajig.setInt(2, targety);
-		                chestmajig.setInt(3, targetz);
-		                chestmajig.setInt(4, sourcex);
-		                chestmajig.setInt(5, sourcey);
-		                chestmajig.setInt(6, sourcez);
+		            	chestmajig.setInt(1, world);
+		                chestmajig.setInt(2, targetx);
+		                chestmajig.setInt(3, targety);
+		                chestmajig.setInt(4, targetz);
+		                chestmajig.setInt(5, sourcex);
+		                chestmajig.setInt(6, sourcey);
+		                chestmajig.setInt(7, sourcez);
+		                chestmajig.setInt(8, world);
 
 		                int affectedRows = chestmajig.executeUpdate();
 		                if (affectedRows == 0) {
@@ -338,6 +344,7 @@ private void createTables() {
 		                allowedmajig.setInt(2, sourcex);
 		                allowedmajig.setInt(3, sourcey);
 		                allowedmajig.setInt(4, sourcez);
+		                allowedmajig.setInt(5, world);
 		                allowedmajig.executeUpdate();
 		            }
 
@@ -361,26 +368,28 @@ private void createTables() {
 			return null;
 		}
 		
+		World world = block.getWorld();
+		
 		int x = block.getX();
 		int y = block.getY();
 		int z = block.getZ();
 		
-		Block north = etc.getServer().getBlockAt(x+1, y, z);
+		Block north = world.getBlockAt(x+1, y, z);
 		if(north != null && north.getType() == 54) {
 			return north;
 		}
 		
-		Block south = etc.getServer().getBlockAt(x-1, y, z);
+		Block south = world.getBlockAt(x-1, y, z);
 		if(south != null && south.getType() == 54) {
 			return south;
 		}
 		
-		Block east = etc.getServer().getBlockAt(x, y, z+1);
+		Block east = world.getBlockAt(x, y, z+1);
 		if(east != null && east.getType() == 54) {
 			return east;
 		}
 		
-		Block west = etc.getServer().getBlockAt(x, y, z-1);
+		Block west = world.getBlockAt(x, y, z-1);
 		if(west != null && west.getType() == 54) {
 			return west;
 		}
@@ -388,96 +397,6 @@ private void createTables() {
 		return null;
 	}
 	
-	private boolean isChestValid(Block block) {
-		if(block == null) {
-			return false;
-		}
-		
-		int x = block.getX();
-		int y = block.getY();
-		int z = block.getZ();
-		
-		boolean n = false;
-		boolean s = false;
-		boolean e = false;
-		boolean w = false;
-		
-		Block north = etc.getServer().getBlockAt(x+1, y, z);
-		if(north != null && north.getType() == 54) {
-			n = true;
-			Block northnorth = etc.getServer().getBlockAt(x+2, y, z);
-			if(northnorth != null && northnorth.getType() == 54) {
-				return false;
-			}
-		}
-		
-		Block south = etc.getServer().getBlockAt(x-1, y, z);
-		if(south != null && south.getType() == 54) {
-			if(n) {
-				return false;
-			}
-			s = true;
-			Block southsouth = etc.getServer().getBlockAt(x-2, y, z);
-			if(southsouth != null && southsouth.getType() == 54) {
-				return false;
-			}
-		}
-		
-		Block east = etc.getServer().getBlockAt(x, y, z+1);
-		if(east != null && east.getType() == 54) {
-			if(n || s) {
-				return false;
-			}
-			e = true;
-			Block easteast = etc.getServer().getBlockAt(x, y, z+2);
-			if(easteast != null && easteast.getType() == 54) {
-				return false;
-			}
-		}
-		
-		Block west = etc.getServer().getBlockAt(x, y, z-1);
-		if(west != null && west.getType() == 54) {
-			if(e || n || s) {
-				return false;
-			}
-			
-			w = true;
-			
-			Block westwest = etc.getServer().getBlockAt(x, y, z-2);
-			if(westwest != null && westwest.getType() == 54) {
-				return false;
-			}
-		}
-		
-		if(n || e) {
-			Block northeast = etc.getServer().getBlockAt(x+1, y, z+1);
-			if(northeast != null && northeast.getType() == 54) {
-				return false;
-			}
-		}
-		
-		if(s || e) {
-			Block southeast = etc.getServer().getBlockAt(x-1, y, z+1);
-			if(southeast != null && southeast.getType() == 54) {
-				return false;
-			}
-		}
-		
-		if(n || w) {
-			Block northwest = etc.getServer().getBlockAt(x+1, y, z-1);
-			if(northwest != null && northwest.getType() == 54) {
-				return false;
-			}
-		}
-		
-		if(s || w) {
-			Block southwest = etc.getServer().getBlockAt(x-1, y, z-1);
-			if(southwest != null && southwest.getType() == 54) {
-				return false;
-			}
-		}
-		return true;
-	}
 	
 	private void addPlayer(String name) {
     	runAsync(()->{
@@ -561,17 +480,18 @@ private void createTables() {
 		public void onBlockRightClicked(Player player, Block blockClicked, Item inhand) {
 			//If the block is clicked
 					if(blockClicked != null) {
+						World world = blockClicked.getWorld();
 						
 						//Chest
 						if(blockClicked.getType() == 54) {
 							
 							PendingAction action = pendingactions.remove(player.getName());
-							LockData data = getLockedChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
+							LockData data = getLockedChest(world.getType().getId(),blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 							Block adjacent = getAdjacentChest(blockClicked);
 							LockData adjdata = null;
 							
 							if(adjacent != null) {
-								adjdata = getLockedChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
+								adjdata = getLockedChest(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ());
 							}
 							
 							//If the player has an action
@@ -591,13 +511,7 @@ private void createTables() {
 										
 										//This chest is a double chest!
 										if(adjacent != null) {
-											if(!isChestValid(adjacent)){
-												player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "Adjacent chest was illegal!");
-												
-											}else {
-												//Create 2nd chest lock
-												addLockedChest(player.getName(), adjacent.getX(), adjacent.getY(), adjacent.getZ());
-											}
+											addLockedChest(player.getName(),world.getType().getId(), adjacent.getX(), adjacent.getY(), adjacent.getZ());
 											
 										}
 										
@@ -605,7 +519,7 @@ private void createTables() {
 										
 										//Create the lock
 										
-										addLockedChest(player.getName(), blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
+										addLockedChest(player.getName(),world.getType().getId(), blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 										
 										player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest locked!");
 										
@@ -625,10 +539,10 @@ private void createTables() {
 											
 											//Delete double chest
 											if(adjacent != null) {
-												removeLockedChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
+												removeLockedChest(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ());
 											}
 											
-											removeLockedChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
+											removeLockedChest(world.getType().getId(),blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 											
 							
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest unlocked!");
@@ -655,13 +569,13 @@ private void createTables() {
 												player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "Player is already added!");
 												return;
 											}
-											addAllowedPlayer(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ(), action.argument.toLowerCase());
+											addAllowedPlayer(world.getType().getId(),blockClicked.getX(), blockClicked.getY(), blockClicked.getZ(), action.argument.toLowerCase());
 											
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Player added!");
 											
 											if(adjacent != null) {
 												if(adjdata != null) {
-													addAllowedPlayer(adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
+													addAllowedPlayer(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
 												}
 												
 											}
@@ -685,12 +599,12 @@ private void createTables() {
 												player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "Player is already removed!");
 												return;
 											}
-											removeAllowedPlayer(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ(), action.argument.toLowerCase());
+											removeAllowedPlayer(world.getType().getId(),blockClicked.getX(), blockClicked.getY(), blockClicked.getZ(), action.argument.toLowerCase());
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Player removed!");
 											
 											if(adjacent != null) {
 												if(adjdata != null) {
-													removeAllowedPlayer(adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
+													removeAllowedPlayer(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
 												}
 											}
 											return;
@@ -739,16 +653,15 @@ private void createTables() {
 		}
 		@Override
 		public boolean onBlockPlace(Player player, Block blockPlaced, Block blockClicked, Item inhand) {
+			
+			World world = blockPlaced.getWorld();
 
 			if(blockPlaced.getType() == 54) {
-				if(!isChestValid(blockPlaced)) {
-					return true;
-				}
 				Block adjacent = getAdjacentChest(blockPlaced);
 				
 				//There is a double chest!
 				if(adjacent != null) {
-					LockData adjdata = getLockedChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
+					LockData adjdata = getLockedChest(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ());
 					
 					//Oh no it has a lock
 					if(adjdata != null) {
@@ -757,7 +670,7 @@ private void createTables() {
 						if(adjdata.owner.equalsIgnoreCase(player.getName())) {
 							
 							//Merge with other chests lock
-							copyLockedChest(adjacent.getX(), adjacent.getY(), adjacent.getZ(), blockPlaced.getX(), blockPlaced.getY(), blockPlaced.getZ());
+							copyLockedChest(world.getType().getId(),adjacent.getX(), adjacent.getY(), adjacent.getZ(), blockPlaced.getX(), blockPlaced.getY(), blockPlaced.getZ());
 							
 							player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Locks merged!");
 							
@@ -776,16 +689,18 @@ private void createTables() {
 		
 		@Override
 		public boolean onBlockBreak(Player player, Block block) {
+			
+			World world = block.getWorld();
 			//If its a chest
 					if(block.getType() == 54) {
-						LockData data = getLockedChest(block.getX(), block.getY(), block.getZ());
+						LockData data = getLockedChest(world.getType().getId(),block.getX(), block.getY(), block.getZ());
 						
 						//If it has a lock
 						if(data != null) {
 							
 							//If its the owner
 							if(player.getName().equalsIgnoreCase(data.owner)) {
-								removeLockedChest(block.getX(), block.getY(), block.getZ());
+								removeLockedChest(world.getType().getId(),block.getX(), block.getY(), block.getZ());
 								player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Lock destroyed");
 							}else {
 								//Prevent destroy
@@ -840,7 +755,7 @@ private void createTables() {
 		public boolean onOpenInventory(Player player, Inventory inventory) {
 			if (inventory instanceof Chest) {
 				Chest chest = (Chest) inventory;
-				LockData data = getLockedChest(chest.getX(), chest.getY(), chest.getZ());
+				LockData data = getLockedChest(chest.getWorld().getType().getId(),chest.getX(), chest.getY(), chest.getZ());
 				if (data != null) {
 					if (data.allowed(player.getName())) {
 						return false;
@@ -850,7 +765,7 @@ private void createTables() {
 				}
 			} else if (inventory instanceof DoubleChest) {
 				DoubleChest doubleChest = (DoubleChest) inventory;
-				LockData data = getLockedChest(doubleChest.getX(), doubleChest.getY(), doubleChest.getZ());
+				LockData data = getLockedChest(doubleChest.getWorld().getType().getId(),doubleChest.getX(), doubleChest.getY(), doubleChest.getZ());
 				if (data != null) {
 					if (data.allowed(player.getName())) {
 						return false;
