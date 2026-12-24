@@ -90,8 +90,9 @@ public class CrumbledLC extends Plugin {
 		etc.getLoader().addListener(PluginLoader.Hook.COMMAND, listener, this, PluginListener.Priority.MEDIUM);
 		etc.getLoader().addListener(PluginLoader.Hook.BLOCK_PLACE, listener, this, PluginListener.Priority.MEDIUM);
 		etc.getLoader().addListener(PluginLoader.Hook.BLOCK_BROKEN, listener, this, PluginListener.Priority.MEDIUM);
-		etc.getLoader().addListener(PluginLoader.Hook.COMPLEX_BLOCK_CHANGE, listener, this, PluginListener.Priority.MEDIUM);
-		etc.getLoader().addListener(PluginLoader.Hook.COMPLEX_BLOCK_SEND, listener, this, PluginListener.Priority.MEDIUM);
+		etc.getLoader().addListener(PluginLoader.Hook.OPEN_INVENTORY, listener, this, PluginListener.Priority.MEDIUM);
+//		etc.getLoader().addListener(PluginLoader.Hook.COMPLEX_BLOCK_CHANGE, listener, this, PluginListener.Priority.MEDIUM);
+//		etc.getLoader().addListener(PluginLoader.Hook.COMPLEX_BLOCK_SEND, listener, this, PluginListener.Priority.MEDIUM);
 		etc.getLoader().addListener(PluginLoader.Hook.BLOCK_RIGHTCLICKED, listener, this, PluginListener.Priority.MEDIUM);
 		etc.getLoader().addListener(PluginLoader.Hook.LOGIN, listener, this, PluginListener.Priority.MEDIUM);
 	}
@@ -478,13 +479,6 @@ private void createTables() {
 		return true;
 	}
 	
-	private void updateChest(int x, int y, int z) {
-		ComplexBlock chest = etc.getServer().getComplexBlock(x, y, z);
-		if(chest != null) {
-			chest.update();
-		}
-	}
-	
 	private void addPlayer(String name) {
     	runAsync(()->{
     		String sql = "INSERT IGNORE INTO users (player) VALUES (?);";
@@ -603,7 +597,6 @@ private void createTables() {
 											}else {
 												//Create 2nd chest lock
 												addLockedChest(player.getName(), adjacent.getX(), adjacent.getY(), adjacent.getZ());
-												updateChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
 											}
 											
 										}
@@ -613,7 +606,6 @@ private void createTables() {
 										//Create the lock
 										
 										addLockedChest(player.getName(), blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
-										updateChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 										
 										player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest locked!");
 										
@@ -634,11 +626,9 @@ private void createTables() {
 											//Delete double chest
 											if(adjacent != null) {
 												removeLockedChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
-												updateChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
 											}
 											
 											removeLockedChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
-											updateChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 											
 							
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest unlocked!");
@@ -672,13 +662,11 @@ private void createTables() {
 											if(adjacent != null) {
 												if(adjdata != null) {
 													addAllowedPlayer(adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
-													updateChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
 												}
 												
 											}
 											
 											
-											updateChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 											return;
 										}else {
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "You can't add players!");
@@ -703,10 +691,8 @@ private void createTables() {
 											if(adjacent != null) {
 												if(adjdata != null) {
 													removeAllowedPlayer(adjacent.getX(), adjacent.getY(), adjacent.getZ(), action.argument.toLowerCase());
-													updateChest(adjacent.getX(), adjacent.getY(), adjacent.getZ());
 												}
 											}
-											updateChest(blockClicked.getX(), blockClicked.getY(), blockClicked.getZ());
 											return;
 										}else {
 											player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.Red + "You can't remove players!");
@@ -810,43 +796,69 @@ private void createTables() {
 			return false;
 			
 		}
-		@Override
-		public boolean onComplexBlockChange(Player player, ComplexBlock block) {
-			
-			if(!(block instanceof Chest)) {
-				return false;
-			}
-
-			LockData data = getLockedChest(block.getX(), block.getY(), block.getZ());
-			
-			if(data != null) {
-				if(data.allowed(player.getName())) {
-					return false;
-				}else {
-					return true;
-				}
-			}
-			
-			return false;
-		}
+//		@Override
+//		public boolean onComplexBlockChange(Player player, ComplexBlock block) {
+//			
+//			if(!(block instanceof Chest)) {
+//				return false;
+//			}
+//
+//			LockData data = getLockedChest(block.getX(), block.getY(), block.getZ());
+//			
+//			if(data != null) {
+//				if(data.allowed(player.getName())) {
+//					return false;
+//				}else {
+//					return true;
+//				}
+//			}
+//			
+//			return false;
+//		}
+//		
+//		@Override
+//		public boolean onSendComplexBlock(Player player, ComplexBlock block) {
+//			
+//			if(!(block instanceof Chest)) {
+//				return false;
+//			}
+//			
+//			LockData data = getLockedChest(block.getX(), block.getY(), block.getZ());
+//			
+//			if(data != null) {
+//				if(data.allowed(player.getName())) {
+//					return false;
+//				}else {
+//					return true;
+//				}
+//			}
+//			
+//			return false;
+//		}
 		
 		@Override
-		public boolean onSendComplexBlock(Player player, ComplexBlock block) {
-			
-			if(!(block instanceof Chest)) {
-				return false;
-			}
-			
-			LockData data = getLockedChest(block.getX(), block.getY(), block.getZ());
-			
-			if(data != null) {
-				if(data.allowed(player.getName())) {
-					return false;
-				}else {
-					return true;
+		public boolean onOpenInventory(Player player, Inventory inventory) {
+			if (inventory instanceof Chest) {
+				Chest chest = (Chest) inventory;
+				LockData data = getLockedChest(chest.getX(), chest.getY(), chest.getZ());
+				if (data != null) {
+					if (data.allowed(player.getName())) {
+						return false;
+					} else {
+						return true;
+					}
+				}
+			} else if (inventory instanceof DoubleChest) {
+				DoubleChest doubleChest = (DoubleChest) inventory;
+				LockData data = getLockedChest(doubleChest.getX(), doubleChest.getY(), doubleChest.getZ());
+				if (data != null) {
+					if (data.allowed(player.getName())) {
+						return false;
+					} else {
+						return true;
+					}
 				}
 			}
-			
 			return false;
 		}
 	}
