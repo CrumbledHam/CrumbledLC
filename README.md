@@ -8,11 +8,11 @@ Launch the server using:
 
 Windows
 
-``java -cp "mariadb-java-client-3.5.11.jar;Minecraft_Mod.jar" Main nogui``
+``java -cp "mariadb-java-client-3.5.11.jar;CanaryMod.jar" Main nogui``
 
 Linux
 
-``java -cp "mariadb-java-client-3.5.11.jar:Minecraft_Mod.jar" Main nogui``
+``java -cp "mariadb-java-client-3.5.11.jar:CanaryMod.jar" Main nogui``
 
 Put the appropriate database connection info in CrumbledLC.properties.
 
