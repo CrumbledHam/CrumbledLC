@@ -241,14 +241,12 @@ public class CrumbledLCListener extends PluginListener {
 		}else {
 			
 			manager.addLockedChest(player.getName(), chest.getX(), chest.getY(), chest.getZ());
-			manager.updateChest(chest.getX(), chest.getY(), chest.getZ());
 			
 			Block adjacentChest = manager.getAdjacentChest(chest);
 			
 			
 			if(adjacentChest != null) {
 				manager.addLockedChest(player.getName(), adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
-				manager.updateChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 			}
 			
 			player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest locked!");
@@ -262,13 +260,11 @@ public class CrumbledLCListener extends PluginListener {
 		if(chestData != null) {
 			if(chestData.owner.equalsIgnoreCase(player.getName())) {
 				manager.removeLockedChest(chest.getX(), chest.getY(), chest.getZ());
-				manager.updateChest(chest.getX(), chest.getY(), chest.getZ());
 				
 				Block adjacentChest = manager.getAdjacentChest(chest);
 				
 				if(adjacentChest != null) {
 					manager.removeLockedChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
-					manager.updateChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 				}
 				
 				player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Chest unlocked!");
@@ -291,7 +287,6 @@ public class CrumbledLCListener extends PluginListener {
 				}
 				
 				manager.addAllowedPlayer(chest.getX(), chest.getY(), chest.getZ(), addedPlayer.toLowerCase());
-				manager.updateChest(chest.getX(), chest.getY(), chest.getZ());
 				
 				player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Player added!");
 				
@@ -301,7 +296,6 @@ public class CrumbledLCListener extends PluginListener {
 					LockData adjacentLock = manager.getLockedChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 					if(adjacentLock != null) {
 						manager.addAllowedPlayer(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ(), addedPlayer.toLowerCase());
-						manager.updateChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 					}
 					
 				}
@@ -325,7 +319,6 @@ public class CrumbledLCListener extends PluginListener {
 					return;
 				}
 				manager.removeAllowedPlayer(chest.getX(), chest.getY(), chest.getZ(), removedPlayer.toLowerCase());
-				manager.updateChest(chest.getX(), chest.getY(), chest.getZ());
 				player.sendMessage(Colors.Green + "[Chest Lock] " + Colors.LightPurple + "Player removed!");
 				
 				Block adjacentChest = manager.getAdjacentChest(chest);
@@ -333,7 +326,6 @@ public class CrumbledLCListener extends PluginListener {
 					LockData adjacentLock = manager.getLockedChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 					if(adjacentLock != null) {
 						manager.removeAllowedPlayer(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ(), removedPlayer.toLowerCase());
-						manager.updateChest(adjacentChest.getX(), adjacentChest.getY(), adjacentChest.getZ());
 					}
 				}
 			}else {
