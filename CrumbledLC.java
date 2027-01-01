@@ -6,7 +6,7 @@ public class CrumbledLC extends Plugin {
 	
 	private String author = "CrumbledHam";
 	private String plugin = "CrumbledLC";
-	private String version = "v0.1";
+	private String version = "v0.2";
 	
 	private LockedChestManager manager = new LockedChestManager(log);
 	private CrumbledLCListener listener = new CrumbledLCListener(manager);
